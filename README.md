@@ -28,9 +28,31 @@ Em **Database Settings → SSL Configuration**, baixe o [certificado da Supabase
 
 Execute `npm run db:check` para testar a conexão e conferir as três tabelas da migração. O comando consulta o catálogo do PostgreSQL. `GET /api/health` verifica a disponibilidade do Express.
 
-A AD-14 define como vincular as contas da aplicação à autenticação. A AD-17 implementa a desativação com verificação de solicitações ativas em transação.
+A AD-17 implementa a desativação com verificação de solicitações ativas em transação.
 
 Referências da AD-13 para o UC-B13. Consulte as versões 2.0 de [Casos de uso](Casos_de_Uso_v2.md) e [Requisitos e regras de negócio](Requisitos_e_Regras_v2.md) na revisão `6895ad3`. Os diagramas de [classes](Diagrama_de_Classes_UC-B13.svg) e [sequência](Diagrama_de_Sequencia_UC-B13.svg) foram consultados na revisão `2a8a5f3`.
+
+## Autenticação de apoio do UC-B13
+
+A AD-14 autentica contas previamente cadastradas em `public.usuarios`. A migração em `supabase/migrations/` adiciona credenciais, sessões e limites de login. O banco armazena senhas com hash scrypt e salt individual. A sessão dura oito horas e usa um cookie `HttpOnly` e `SameSite=Strict`. Em ambiente implantado, configure `NODE_ENV=production` e sirva a aplicação via HTTPS para usar o cookie `Secure`.
+
+Depois de aplicar a migração no banco de desenvolvimento, consulte o ID da conta pelo editor SQL com `select id, nome, perfil, ativo from public.usuarios order by id;`. Use o Bash para vincular um e-mail à conta existente. Substitua `ID_DA_CONTA` pelo ID selecionado e digite a senha quando solicitado.
+
+```sh
+read -r -s -p 'Senha da conta (mínimo de 15 caracteres): ' senha
+printf '\n'
+printf '%s\n' "$senha" | npm run auth:provision -- ID_DA_CONTA ana@example.test
+unset senha
+```
+
+| Requisição | Comportamento |
+| --- | --- |
+| `POST /api/auth/login` com JSON contendo `email` e `senha` | Inicia a sessão de uma conta ativa e retorna ID, nome e perfil. Credencial inválida ou conta inativa retorna 401. O limite de tentativas por e-mail ou IP retorna 429. |
+| `GET /api/auth/session` | Retorna os dados da conta ativa associada ao cookie. Sessão ausente, inválida ou expirada retorna 401. |
+| `POST /api/auth/logout` | Invalida a sessão no banco, remove o cookie e retorna 204. |
+| `/api/pets` | O middleware verifica sessão, conta ativa e perfil `dono_pet` antes dos handlers. Retorna 401 para sessão inválida ou conta inativa e 403 para outros perfis. Os handlers do UC-B13 usam `request.usuario.id` para verificar a titularidade. |
+
+Referências da AD-14 para o UC-B13, com autenticação de apoio do UC-B12. Consulte [Casos de uso](Casos_de_Uso_v2.md) e [Requisitos e regras de negócio](Requisitos_e_Regras_v2.md), ambos versão 2.0, e os diagramas de [classes](Diagrama_de_Classes_UC-B13.svg) e [sequência](Diagrama_de_Sequencia_UC-B13.svg). A revisão dos arquivos consultados é `2a8a5f3`.
 
 ## Executar localmente
 
