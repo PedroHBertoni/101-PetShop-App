@@ -7,12 +7,14 @@
   },
   "scripts": {
     "dev:web": "vite --config frontend/vite.config.js",
-    "dev:api": "node --watch backend/src/server.js",
+    "dev:api": "node --env-file-if-exists=.env --watch backend/src/server.js",
     "build": "vite build --config frontend/vite.config.js",
-    "start": "node backend/src/server.js"
+    "start": "node --env-file-if-exists=.env backend/src/server.js",
+    "db:check": "node --env-file-if-exists=.env backend/src/check-db.js"
   },
   "dependencies": {
     "express": "^5.2.0",
+    "pg": "^8.23.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
