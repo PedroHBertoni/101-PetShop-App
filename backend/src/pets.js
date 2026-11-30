@@ -98,6 +98,52 @@ petsRouter.put('/:id', validarIdPet, lerDadosPet, validarDadosPet, async (reques
   return response.json(pet)
 })
 
+petsRouter.patch('/:id/desativar', validarIdPet, async (request, response) => {
+  const client = await pool.connect()
+  let erroConexao
+  try {
+    const parametros = [request.params.id, request.usuario.id]
+    await client.query('begin isolation level read committed')
+    const { rows: [pet] } = await client.query(
+      `select ${colunasPet} from public.pets
+       where id = $1 and responsavel_id = $2
+       for update`,
+      parametros,
+    )
+
+    let petAtualizado = pet
+    if (pet?.ativo) {
+      // A migração faz as solicitações ativas adquirirem um lock na mesma linha.
+      const { rows } = await client.query(
+        `update public.pets set ativo = false
+         where id = $1 and responsavel_id = $2
+           and not exists (
+             select 1 from public.solicitacoes_servico
+             where pet_id = $1
+               and estado in ('aguardando_aceite', 'aguardando_deslocamento', 'aguardando_pagamento', 'agendado')
+           )
+         returning ${colunasPet}`,
+        parametros,
+      )
+      petAtualizado = rows[0]
+    }
+
+    await client.query('commit')
+    if (!pet) return petNaoEncontrado(response)
+    if (!petAtualizado) {
+      return response.status(409).json({ message: 'Este pet tem um serviço ativo. O cadastro continua ativo.' })
+    }
+    return response.json(petAtualizado)
+  } catch (error) {
+    await client.query('rollback').catch((rollbackError) => {
+      erroConexao = rollbackError
+    })
+    throw error
+  } finally {
+    client.release(erroConexao)
+  }
+})
+
 petsRouter.use((error, _request, response, _next) => {
   if (error.type === 'entity.parse.failed') {
     return response.status(400).json({ message: 'JSON inválido.' })

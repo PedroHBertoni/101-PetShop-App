@@ -28,8 +28,6 @@ Em **Database Settings → SSL Configuration**, baixe o [certificado da Supabase
 
 Execute `npm run db:check` para testar a conexão e conferir as três tabelas da migração. O comando consulta o catálogo do PostgreSQL. `GET /api/health` verifica a disponibilidade do Express.
 
-A AD-17 implementa a desativação com verificação de solicitações ativas em transação.
-
 Referências da AD-13 para o UC-B13. Consulte as versões 2.0 de [Casos de uso](Casos_de_Uso_v2.md) e [Requisitos e regras de negócio](Requisitos_e_Regras_v2.md) na revisão `6895ad3`. Os diagramas de [classes](Diagrama_de_Classes_UC-B13.svg) e [sequência](Diagrama_de_Sequencia_UC-B13.svg) foram consultados na revisão `2a8a5f3`.
 
 ## Autenticação de apoio do UC-B13
@@ -67,6 +65,22 @@ As rotas da AD-15 exigem o cookie de sessão de um dono de pet ativo.
 O cadastro recebe em JSON `nome`, `especie`, `porte` e, opcionalmente, `observacoes`. O vínculo vem da sessão e o pet começa ativo. A API aceita os códigos `pequeno`, `medio` e `grande` e os rótulos correspondentes do formulário. Ela usa os códigos no cadastro e nas respostas. O identificador `id` é uma string decimal e a ausência de observações é representada por `null`.
 
 Dados inválidos retornam HTTP 400 com `message` e, para a validação de campos, um objeto `erros` com as mensagens por campo.
+
+## Desativação de pets do UC-B13
+
+`PATCH /api/pets/{id}/desativar` (AD-17) exige a sessão de um dono de pet ativo. Confirme a desativação enviando o PATCH sem corpo.
+
+| Resposta | Comportamento |
+| --- | --- |
+| 200 | Retorna o pet com `ativo: false`. Repetir a requisição para um pet já inativo retorna o mesmo estado. |
+| 400 | Identificador inválido. |
+| 401 / 403 | Sessão inválida ou conta inativa / perfil sem permissão. |
+| 404 | Pet inexistente ou vinculado a outra conta. |
+| 409 | Pet com solicitação ativa. O cadastro continua ativo. |
+
+Aplique a migração `20261130150000_uc_b13_desativacao.sql` antes de usar a rota. Solicitações aguardando aceite, deslocamento ou pagamento e solicitações agendadas impedem a desativação. A transação bloqueia a linha do pet antes de verificar as solicitações. A migração usa a mesma linha para sincronizar a criação e a atualização de solicitações ativas e exigir um pet ativo. A desativação altera apenas a situação do pet e preserva as solicitações anteriores.
+
+Referências da AD-17 para o UC-B13 (A3, E1 e E2). [Casos de uso](Casos_de_Uso_v2.md) e [Requisitos e regras de negócio](Requisitos_e_Regras_v2.md), versão 2.0, e [diagramas de classes](Diagrama_de_Classes_UC-B13.svg) e [sequência](Diagrama_de_Sequencia_UC-B13.svg), todos na revisão `2a8a5f3`.
 
 ## Executar localmente
 
