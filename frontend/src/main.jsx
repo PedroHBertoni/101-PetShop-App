@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { criarCadastroDemonstracao } from './cadastroDemonstracao.js'
+import { TelaPets } from './TelaPets.jsx'
 import './styles.css'
 
-function App() {
+const cadastro = criarCadastroDemonstracao()
+
+function StatusApi() {
   const [status, setStatus] = useState('Verificando conexão com a API…')
 
   useEffect(() => {
@@ -24,11 +28,21 @@ function App() {
     return () => controller.abort()
   }, [])
 
+  return <p className="api-status" role="status">{status}</p>
+}
+
+function App() {
   return (
-    <main>
-      <h1>Transporte e Serviços para Pets</h1>
-      <p role="status">{status}</p>
-    </main>
+    <>
+      <header className="site-header">
+        <div className="header-content">
+          <div className="brand"><span aria-hidden="true">101</span> Transporte e Serviços para Pets</div>
+          <p>Modo demonstração · dados fictícios</p>
+        </div>
+      </header>
+      <TelaPets cadastro={cadastro} />
+      <footer className="site-footer"><StatusApi /></footer>
+    </>
   )
 }
 
