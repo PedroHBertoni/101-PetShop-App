@@ -1,6 +1,6 @@
 # 101 — Transporte e Serviços para Pets
 
-Trabalho de Análise de Desenvolvimento de Software de André Batista e Pedro Bertoni.
+Trabalho de Análise de Sistemas de Software, feito André Batista e Pedro Bertoni.
 
 ## Base da aplicação
 
