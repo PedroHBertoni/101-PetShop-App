@@ -247,3 +247,11 @@ dialog p + p { margin-top: .55rem; }
   .pet-card .badge { grid-column: 2; justify-self: start; }
   .details { justify-self: start; }
 }
+
+.session-page { max-width: 29rem; }
+.session-form { margin-top: 1.25rem; text-align: left; }
+.session-form .form-fields { margin-top: 0; }
+.session-form .feedback { margin-block: 1rem 0; }
+.session-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.session-controls p { margin-left: 0; }
+.session-notice { max-width: 57rem; margin: 1rem auto 0; width: calc(100% - 2.5rem); }

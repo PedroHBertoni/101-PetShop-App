@@ -135,7 +135,13 @@ function PainelPet({ cadastro, id, modoInicial, onClose, onSalvar, onFalha }) {
         onSalvar(criado, 'Pet cadastrado com sucesso.')
       }
     } catch (erro) {
-      onFalha(erro.message || 'Não foi possível concluir a operação.')
+      if (erro.campos) {
+        abrir('formulario')
+        setErros(erro.campos)
+        setFalha(erro.message)
+      } else {
+        onFalha(erro.message || 'Não foi possível concluir a operação.')
+      }
     } finally {
       enviando.current = false
       setOcupado(false)
