@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
+import { spawnSync } from 'node:child_process'
+import { createHash, randomBytes } from 'node:crypto'
 import test from 'node:test'
 import { chromium } from 'playwright'
 import { carregarBancoDeTeste, iniciarAplicacao, prepararRegistros } from './ambiente.js'
@@ -38,7 +39,7 @@ test('UC-B13 no navegador com Express e PostgreSQL', { timeout: 120_000 }, async
   const base = await iniciarAplicacao(t)
   const navegador = await chromium.launch({ channel: process.env.AD20_BROWSER_CHANNEL || undefined })
   t.after(() => navegador.close())
-  const { titular, cuidador, petAlheio, nomePet } = registros
+  const { titular, outroTitular, cuidador, petAlheio, nomePet } = registros
 
   await t.test('cadastra, consulta, edita e desativa preservando dados e histórico', async caso => {
     const pagina = await abrirPagina(caso, navegador, base)
@@ -138,5 +139,54 @@ test('UC-B13 no navegador com Express e PostgreSQL', { timeout: 120_000 }, async
     await abrirPet.click()
     await pagina.getByRole('alert').filter({ hasText: 'Sua sessão expirou.' }).waitFor()
     await pagina.getByRole('heading', { name: 'Entrar', exact: true }).waitFor()
+  })
+
+  await t.test('provisiona senha de oito caracteres e aplica o limite de login', async caso => {
+    outroTitular.email = titular.email.replace('-a@', '-b@')
+    outroTitular.senha = randomBytes(6).toString('base64url')
+    const provisionar = (senha) => spawnSync(
+      process.execPath,
+      ['backend/src/provision-credential.js', outroTitular.id, outroTitular.email],
+      { input: senha + '\n', encoding: 'utf8', timeout: 10_000, windowsHide: true },
+    )
+    const recusada = provisionar(outroTitular.senha.slice(1))
+    assert.equal(recusada.status, 1)
+    assert.match(recusada.stderr, /pelo menos 8 caracteres/)
+    const aceita = provisionar(outroTitular.senha)
+    assert.equal(aceita.status, 0, aceita.stderr)
+
+    const pagina = await abrirPagina(caso, navegador, base)
+    await entrar(pagina, outroTitular)
+    await pagina.getByRole('heading', { name: petAlheio.nome, exact: true }).waitFor()
+
+    const dados = { email: outroTitular.email, senha: 'senha incorreta' }
+    for (let tentativa = 0; tentativa < 4; tentativa++) {
+      const resposta = await pagina.request.post('/api/auth/login', { data: dados })
+      assert.equal(resposta.status(), 401)
+    }
+    const limitada = await pagina.request.post('/api/auth/login', { data: dados })
+    assert.equal(limitada.status(), 429)
+    assert.equal(limitada.headers()['retry-after'], '900')
+  })
+
+  await t.test('protege a página e preserva a sessão quando a origem do logout é recusada', async caso => {
+    const pagina = await abrirPagina(caso, navegador, base)
+    const resposta = await pagina.request.get('/')
+    assert.match(resposta.headers()['content-security-policy'], /frame-ancestors 'none'/)
+    assert.equal(resposta.headers()['x-content-type-options'], 'nosniff')
+
+    await entrar(pagina, titular)
+    await pagina.getByRole('heading', { name: 'Meus pets', exact: true }).waitFor()
+    for (const site of ['same-site', 'cross-site']) {
+      const bloqueada = await pagina.request.post('/api/auth/logout', {
+        headers: { 'Sec-Fetch-Site': site },
+      })
+      assert.equal(bloqueada.status(), 403)
+    }
+    assert.equal((await pagina.request.get('/api/auth/session')).status(), 200)
+
+    await pagina.getByRole('button', { name: 'Sair', exact: true }).click()
+    await pagina.getByRole('heading', { name: 'Entrar', exact: true }).waitFor()
+    assert.equal((await pagina.request.get('/api/auth/session')).status(), 401)
   })
 })

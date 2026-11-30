@@ -12,6 +12,8 @@ const cookieOptions = {
 }
 const sessionLifetimeSeconds = 8 * 60 * 60
 const loginWindowSeconds = 15 * 60
+const authCleanupIntervalMs = 60_000
+let nextAuthCleanup = 0
 const dummySalt = randomBytes(16)
 const dummyHash = randomBytes(64)
 
@@ -52,6 +54,21 @@ async function takeLoginAttempt(key, limit) {
     [key, loginWindowSeconds, limit],
   )
   return rowCount === 1
+}
+
+function scheduleAuthCleanup() {
+  const now = Date.now()
+  if (now < nextAuthCleanup) return
+  nextAuthCleanup = now + authCleanupIntervalMs
+
+  void pool.query(
+    `with limites_expirados as (
+       delete from public.limites_login where expira_em <= statement_timestamp()
+     )
+     delete from public.sessoes where expira_em <= statement_timestamp()`,
+  ).catch(() => {
+    console.warn('Não foi possível limpar os registros de autenticação expirados.')
+  })
 }
 
 async function authenticate(request, response, next) {
@@ -102,13 +119,14 @@ authRouter.post('/login', express.json({ limit: '4kb' }), async (request, respon
   }
   if (!pool) return unavailable(response)
 
-  await pool.query('delete from public.limites_login where expira_em <= statement_timestamp()')
   const ipKey = `ip:${digest(request.ip).toString('hex')}`
   const emailKey = `email:${digest(email).toString('hex')}`
   if (!await takeLoginAttempt(ipKey, 30) || !await takeLoginAttempt(emailKey, 5)) {
     response.set('Retry-After', String(loginWindowSeconds))
     return response.status(429).json({ message: 'Muitas tentativas. Aguarde antes de tentar novamente.' })
   }
+
+  scheduleAuthCleanup()
 
   const { rows: [account] } = await pool.query(
     `select u.id, u.nome, u.perfil, u.ativo, c.senha_hash, c.senha_salt
@@ -126,7 +144,7 @@ authRouter.post('/login', express.json({ limit: '4kb' }), async (request, respon
   const { rowCount } = await pool.query(
     `with encerradas as (
        delete from public.sessoes
-       where expira_em <= statement_timestamp() or token_hash = $1
+       where token_hash = $1
      )
      insert into public.sessoes (token_hash, usuario_id, expira_em)
      select $2, id, statement_timestamp() + make_interval(secs => $3)
@@ -148,10 +166,10 @@ authRouter.get('/session', authenticate, (request, response) => {
 
 authRouter.post('/logout', async (request, response) => {
   const tokenHash = sessionDigest(request)
-  if (!tokenHash) return response.sendStatus(204)
-  if (!pool) return unavailable(response)
-
-  await pool.query('delete from public.sessoes where token_hash = $1', [tokenHash])
+  if (tokenHash) {
+    if (!pool) return unavailable(response)
+    await pool.query('delete from public.sessoes where token_hash = $1', [tokenHash])
+  }
   response.clearCookie(cookieName, cookieOptions)
   return response.sendStatus(204)
 })
