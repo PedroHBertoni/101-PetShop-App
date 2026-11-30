@@ -7,6 +7,7 @@ const camposPet = ['nome', 'especie', 'porte', 'observacoes']
 const colunasPet = 'id, nome, especie, porte, observacoes, ativo'
 const portes = new Set(['pequeno', 'medio', 'grande'])
 const maiorId = 9223372036854775807n
+const lerDadosPet = express.json({ limit: '16kb' })
 
 function textoValido(valor) {
   return typeof valor === 'string' && !valor.includes('\u0000')
@@ -24,22 +25,25 @@ petsRouter.get('/', async (request, response) => {
   return response.json(rows)
 })
 
-petsRouter.get('/:id', async (request, response) => {
+function validarIdPet(request, response, next) {
   const { id } = request.params
   if (!/^[1-9][0-9]{0,18}$/.test(id) || BigInt(id) > maiorId) {
     return response.status(400).json({ message: 'Identificador de pet inválido.' })
   }
+  next()
+}
 
+petsRouter.get('/:id', validarIdPet, async (request, response) => {
   const { rows: [pet] } = await pool.query(
     `select ${colunasPet} from public.pets where id = $1 and responsavel_id = $2`,
-    [id, request.usuario.id],
+    [request.params.id, request.usuario.id],
   )
   if (!pet) return petNaoEncontrado(response)
 
   return response.json(pet)
 })
 
-petsRouter.post('/', express.json({ limit: '16kb' }), async (request, response) => {
+function validarDadosPet(request, response, next) {
   if (!request.is('application/json')) {
     return response.status(415).json({ message: 'Envie os dados em JSON.' })
   }
@@ -66,12 +70,32 @@ petsRouter.post('/', express.json({ limit: '16kb' }), async (request, response) 
   }
 
   const observacoes = dados.observacoes?.trim() || null
+  response.locals.dadosPet = { nome, especie, porte, observacoes }
+  next()
+}
+
+petsRouter.post('/', lerDadosPet, validarDadosPet, async (request, response) => {
+  const { nome, especie, porte, observacoes } = response.locals.dadosPet
   const { rows: [pet] } = await pool.query(
     `insert into public.pets (responsavel_id, nome, especie, porte, observacoes)
      values ($1, $2, $3, $4, $5) returning ${colunasPet}`,
     [request.usuario.id, nome, especie, porte, observacoes],
   )
   return response.location(`/api/pets/${pet.id}`).status(201).json(pet)
+})
+
+petsRouter.put('/:id', validarIdPet, lerDadosPet, validarDadosPet, async (request, response) => {
+  const { nome, especie, porte, observacoes } = response.locals.dadosPet
+  const { rows: [pet] } = await pool.query(
+    `update public.pets
+     set nome = $3, especie = $4, porte = $5, observacoes = $6
+     where id = $1 and responsavel_id = $2
+     returning ${colunasPet}`,
+    [request.params.id, request.usuario.id, nome, especie, porte, observacoes],
+  )
+  if (!pet) return petNaoEncontrado(response)
+
+  return response.json(pet)
 })
 
 petsRouter.use((error, _request, response, _next) => {
