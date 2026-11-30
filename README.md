@@ -34,10 +34,12 @@ Referências da AD-13 para o UC-B13. Consulte as versões 2.0 de [Casos de uso](
 
 A AD-14 autentica contas previamente cadastradas em `public.usuarios`. A migração em `supabase/migrations/` adiciona credenciais, sessões e limites de login. O banco armazena senhas com hash scrypt e salt individual. A sessão dura oito horas e usa um cookie `HttpOnly` e `SameSite=Strict`. Em ambiente implantado, configure `NODE_ENV=production` e sirva a aplicação via HTTPS para usar o cookie `Secure`.
 
+O provisionamento exige pelo menos oito caracteres e aceita até 1024 bytes. Atrás de um único proxy reverso local, configure `TRUST_LOCAL_PROXY=true` para aplicar o limite de tentativas ao IP de cada cliente. Use o proxy como única entrada pública e configure-o para sobrescrever `X-Forwarded-For`, `X-Forwarded-Host` e `X-Forwarded-Proto` com os valores da requisição recebida.
+
 Depois de aplicar a migração no banco de desenvolvimento, consulte o ID da conta pelo editor SQL com `select id, nome, perfil, ativo from public.usuarios order by id;`. Use o Bash para vincular um e-mail à conta existente. Substitua `ID_DA_CONTA` pelo ID selecionado e digite a senha quando solicitado.
 
 ```sh
-read -r -s -p 'Senha da conta (mínimo de 15 caracteres): ' senha
+read -r -s -p 'Senha da conta (mínimo de 8 caracteres): ' senha
 printf '\n'
 printf '%s\n' "$senha" | npm run auth:provision -- ID_DA_CONTA ana@example.test
 unset senha

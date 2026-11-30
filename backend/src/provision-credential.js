@@ -20,8 +20,8 @@ async function provision() {
     break
   }
 
-  if (!isPassword(password) || Array.from(password).length < 15) {
-    console.error('Informe uma senha de pelo menos 15 caracteres e até 1024 bytes.')
+  if (!isPassword(password) || Array.from(password).length < 8) {
+    console.error('Informe uma senha de pelo menos 8 caracteres e até 1024 bytes.')
     process.exitCode = 1
     return
   }

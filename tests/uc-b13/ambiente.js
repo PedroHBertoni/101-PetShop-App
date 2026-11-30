@@ -106,5 +106,5 @@ export async function prepararRegistros(t, pool) {
     "insert into public.pets (responsavel_id, nome, especie, porte) values ($1, $2, 'gato', 'pequeno') returning id, nome",
     [outroTitular.id, prefixo + ' pet alheio'],
   )
-  return { titular, cuidador, petAlheio, nomePet: prefixo + ' pet' }
+  return { titular, outroTitular, cuidador, petAlheio, nomePet: prefixo + ' pet' }
 }
