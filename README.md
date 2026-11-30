@@ -118,6 +118,20 @@ curl -fsS http://127.0.0.1:3001/api/health
 
 A resposta esperada é HTTP 200 com `{"status":"ok"}`. A interface compilada fica em `http://127.0.0.1:3001`.
 
+## Testes de ponta a ponta do UC-B13 (AD-20)
+
+Execute a suíte com um banco **de desenvolvimento**, as migrações do UC-B13 aplicadas e a conexão do banco configurada conforme as seções anteriores. A suíte executa o build, inicia o Express localmente e abre o Chromium. Ela cria contas, pets e uma solicitação temporários e remove esses registros ao terminar.
+
+```sh
+npm ci
+npx playwright install chromium
+npm run test:e2e:uc-b13
+```
+
+A suíte lê o `.env` da raiz. Defina `AD20_ENV_FILE` para usar outro arquivo. Caminhos relativos de certificado são resolvidos a partir da pasta desse arquivo. Para usar o Microsoft Edge instalado, defina `AD20_BROWSER_CHANNEL=msedge`. Se a porta local 39129 estiver ocupada, defina `AD20_PORT` com outra porta livre.
+
+Os testes cobrem cadastro, consulta e edição com persistência após recarregar, preenchimento inválido, desativação com e sem serviço ativo e preservação de histórico. Também verificam o isolamento entre titulares, sessão ausente ou expirada e perfil sem permissão.
+
 ## Documentação do projeto
 
 - [Casos de uso, versão 2.0](Casos_de_Uso_v2.md)
