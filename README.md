@@ -54,6 +54,20 @@ unset senha
 
 Referências da AD-14 para o UC-B13, com autenticação de apoio do UC-B12. Consulte [Casos de uso](Casos_de_Uso_v2.md) e [Requisitos e regras de negócio](Requisitos_e_Regras_v2.md), ambos versão 2.0, e os diagramas de [classes](Diagrama_de_Classes_UC-B13.svg) e [sequência](Diagrama_de_Sequencia_UC-B13.svg). A revisão dos arquivos consultados é `2a8a5f3`.
 
+## Cadastro e consulta de pets do UC-B13
+
+As rotas da AD-15 exigem o cookie de sessão de um dono de pet ativo.
+
+| Requisição | Resposta |
+| --- | --- |
+| `GET /api/pets` | HTTP 200 com a lista dos pets do responsável, incluindo os inativos. |
+| `GET /api/pets/{id}` | HTTP 200 com o pet consultado. Retorna 404 para pets de outra conta ou IDs inexistentes. |
+| `POST /api/pets` | HTTP 201 com o pet cadastrado e o endereço de consulta no cabeçalho `Location`. |
+
+O cadastro recebe em JSON `nome`, `especie`, `porte` e, opcionalmente, `observacoes`. O vínculo vem da sessão e o pet começa ativo. A API aceita os códigos `pequeno`, `medio` e `grande` e os rótulos correspondentes do formulário. Ela usa os códigos no cadastro e nas respostas. O identificador `id` é uma string decimal e a ausência de observações é representada por `null`.
+
+Dados inválidos retornam HTTP 400 com `message` e, para a validação de campos, um objeto `erros` com as mensagens por campo.
+
 ## Executar localmente
 
 Use Node.js 24, conforme o `.nvmrc`. No WSL, execute os comandos no terminal da distribuição Linux. Se usar NVM, rode `nvm install` e `nvm use` na raiz do repositório.

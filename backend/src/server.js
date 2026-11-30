@@ -1,6 +1,7 @@
 import express from 'express'
 import { fileURLToPath } from 'node:url'
 import { authRouter, requirePetOwner } from './auth.js'
+import { petsRouter } from './pets.js'
 
 const app = express()
 const port = Number(process.env.PORT || 3001)
@@ -13,7 +14,7 @@ app.get('/api/health', (_request, response) => {
 })
 
 app.use('/api/auth', authRouter)
-app.use('/api/pets', requirePetOwner)
+app.use('/api/pets', requirePetOwner, petsRouter)
 
 app.use('/api', (_request, response) => {
   response.status(404).json({ message: 'Rota não encontrada.' })

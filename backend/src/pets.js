@@ -1,0 +1,88 @@
+import express from 'express'
+import { pool } from './db.js'
+
+export const petsRouter = express.Router()
+
+const camposPet = ['nome', 'especie', 'porte', 'observacoes']
+const colunasPet = 'id, nome, especie, porte, observacoes, ativo'
+const portes = new Set(['pequeno', 'medio', 'grande'])
+const maiorId = 9223372036854775807n
+
+function textoValido(valor) {
+  return typeof valor === 'string' && !valor.includes('\u0000')
+}
+
+function petNaoEncontrado(response) {
+  return response.status(404).json({ message: 'Pet não encontrado.' })
+}
+
+petsRouter.get('/', async (request, response) => {
+  const { rows } = await pool.query(
+    `select ${colunasPet} from public.pets where responsavel_id = $1 order by id`,
+    [request.usuario.id],
+  )
+  return response.json(rows)
+})
+
+petsRouter.get('/:id', async (request, response) => {
+  const { id } = request.params
+  if (!/^[1-9][0-9]{0,18}$/.test(id) || BigInt(id) > maiorId) {
+    return response.status(400).json({ message: 'Identificador de pet inválido.' })
+  }
+
+  const { rows: [pet] } = await pool.query(
+    `select ${colunasPet} from public.pets where id = $1 and responsavel_id = $2`,
+    [id, request.usuario.id],
+  )
+  if (!pet) return petNaoEncontrado(response)
+
+  return response.json(pet)
+})
+
+petsRouter.post('/', express.json({ limit: '16kb' }), async (request, response) => {
+  if (!request.is('application/json')) {
+    return response.status(415).json({ message: 'Envie os dados em JSON.' })
+  }
+
+  const dados = request.body
+  if (!dados || Array.isArray(dados) || Object.keys(dados).some((campo) => !camposPet.includes(campo))) {
+    return response.status(400).json({ message: 'Envie apenas nome, espécie, porte e observações.' })
+  }
+
+  const nome = textoValido(dados.nome) ? dados.nome.trim() : ''
+  const especie = textoValido(dados.especie) ? dados.especie.trim() : ''
+  const porte = textoValido(dados.porte) ? dados.porte.trim().normalize().toLowerCase().replace(/^médio$/u, 'medio') : ''
+  const erros = {}
+
+  if (!nome) erros.nome = 'Informe o nome do pet.'
+  if (!especie) erros.especie = 'Informe a espécie do pet.'
+  if (!portes.has(porte)) erros.porte = 'Selecione um porte válido para o pet.'
+  if (dados.observacoes != null && !textoValido(dados.observacoes)) {
+    erros.observacoes = 'Informe as observações em texto.'
+  }
+
+  if (Object.keys(erros).length) {
+    return response.status(400).json({ message: 'Verifique os dados do pet.', erros })
+  }
+
+  const observacoes = dados.observacoes?.trim() || null
+  const { rows: [pet] } = await pool.query(
+    `insert into public.pets (responsavel_id, nome, especie, porte, observacoes)
+     values ($1, $2, $3, $4, $5) returning ${colunasPet}`,
+    [request.usuario.id, nome, especie, porte, observacoes],
+  )
+  return response.location(`/api/pets/${pet.id}`).status(201).json(pet)
+})
+
+petsRouter.use((error, _request, response, _next) => {
+  if (error.type === 'entity.parse.failed') {
+    return response.status(400).json({ message: 'JSON inválido.' })
+  }
+  if (error.type === 'entity.too.large') {
+    return response.status(413).json({ message: 'Corpo da requisição muito grande.' })
+  }
+  if (error.type === 'charset.unsupported' || error.type === 'encoding.unsupported') {
+    return response.status(415).json({ message: 'Codificação não suportada.' })
+  }
+  return response.status(500).json({ message: 'Não foi possível concluir a operação com pets.' })
+})
