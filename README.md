@@ -6,7 +6,31 @@ Trabalho de Análise de Desenvolvimento de Software de André Batista e Pedro Be
 
 O frontend usa React e Vite em `frontend/`. Em desenvolvimento, o Vite encaminha as chamadas de `/api` para a API Express em `backend/`. Após o build, o Express também serve a interface compilada.
 
-A implementação dos casos de uso e a integração com o Supabase ficam para etapas futuras.
+## Banco de dados do UC-B13
+
+A AD-13 versiona a estrutura inicial de usuários, pets e solicitações vinculadas a pets em `supabase/migrations/`. O arquivo `supabase/seed.sql` contém dados fictícios para desenvolvimento. Com Docker e a CLI do Supabase disponíveis, execute `supabase start` na raiz para aplicar a estrutura e carregar os dados no ambiente local.
+
+| Cenário | Dados de teste |
+| --- | --- |
+| Pet com serviço ativo | Luna, da Ana, com solicitação agendada |
+| Pet ativo que pode ser desativado | Nina, da Ana, com solicitação concluída |
+| Pet desativado com histórico | Pingo, da Ana, com solicitação cancelada |
+| Pet de outro responsável | Thor, do Bruno, sem solicitações |
+| Conta inativa ou perfil diferente | Carla é dona inativa e Diego é cuidador ativo |
+
+### Conectar ao projeto de desenvolvimento
+
+Depois de revisar a saída de `npx supabase@3.4.0 db push --remote --dry-run`, aplique a migração ao projeto vinculado com `npx supabase@3.4.0 db push --remote`.
+
+No painel do projeto, abra **Connect → Session pooler**. Copie `.env.example` para `.env` na raiz e preencha `DATABASE_URL` com a URL PostgreSQL do painel. Substitua o marcador pela senha do banco. Codifique os caracteres reservados dentro da senha e mantenha o `@` separando a senha do host. Mantenha o `.env` local.
+
+Em **Database Settings → SSL Configuration**, baixe o [certificado da Supabase](https://supabase.com/docs/guides/platform/ssl-enforcement) e salve como `.supabase-ca.local` na raiz. Na URL, configure `sslmode=verify-full` e `sslrootcert=.supabase-ca.local` para validar o certificado e o nome do servidor. Para uma URL sem parâmetros, acrescente `?sslmode=verify-full&sslrootcert=.supabase-ca.local`.
+
+Execute `npm run db:check` para testar a conexão e conferir as três tabelas da migração. O comando consulta o catálogo do PostgreSQL. `GET /api/health` verifica a disponibilidade do Express.
+
+A AD-14 define como vincular as contas da aplicação à autenticação. A AD-17 implementa a desativação com verificação de solicitações ativas em transação.
+
+Referências da AD-13 para o UC-B13. Consulte as versões 2.0 de [Casos de uso](Casos_de_Uso_v2.md) e [Requisitos e regras de negócio](Requisitos_e_Regras_v2.md) na revisão `6895ad3`. Os diagramas de [classes](Diagrama_de_Classes_UC-B13.svg) e [sequência](Diagrama_de_Sequencia_UC-B13.svg) foram consultados na revisão `2a8a5f3`.
 
 ## Executar localmente
 
